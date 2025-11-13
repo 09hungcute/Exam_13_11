@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"/>
+  <title>CSW - Employee Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f0f4f8;
+      color: #1f2937;
+      padding: 20px;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+
+    .container {
+      display: flex;
+      gap: 20px;
+      width: 100%;
+      max-width: 1100px;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+    }
+
+    .sidebar {
+      flex: 0 0 300px;
+    }
+
+    .main {
+      flex: 1;
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      font-weight: 600;
+      color: #ff6f31;
+    }
+
+    h3 {
+      margin-bottom: 15px;
+      font-weight: 500;
+      color: #16a34a;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .form-group input {
+      padding: 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 14px;
+      transition: all 0.3s ease;
+    }
+    .form-group input:focus {
+      border-color: #ff6f31;
+      box-shadow: 0 0 0 2px rgba(255,111,49,0.2);
+      outline: none;
+    }
+
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      font-size: 14px;
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.15); }
+    .btn:active { transform: translateY(0); box-shadow: 0 4px 12px rgba(0,0,0,0.12); }
+
+    .btn-add { background: linear-gradient(135deg,#ff6f31,#f97316); }
+    .btn-load { background: linear-gradient(135deg,#16a34a,#059669); margin-bottom:10px; }
+    .btn-edit { background: linear-gradient(135deg,#facc15,#f59e0b); }
+    .btn-save { background: linear-gradient(135deg,#10b981,#047857); }
+    .btn-delete { background: linear-gradient(135deg,#ef4444,#b91c1c); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.05);
+    }
+    th, td {
+      padding: 12px 15px;
+      text-align: left;
+      font-size: 14px;
+    }
+    thead { background: #ff6f31; color: white; font-weight: 600; }
+    tbody tr:nth-child(even) { background: #f9fafb; }
+    tbody tr:hover { background: #fef3e6; }
+    td[contenteditable="true"] { background: #fff7ed; border-radius: 6px; }
+
+    .actions { display: flex; gap: 6px; }
+
+    @media (max-width: 900px) {
+      .container { flex-direction: column; }
+      .sidebar { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="sidebar card">
+      <h3>Add Employee</h3>
+      <div class="form-group">
+        <input id="name" placeholder="Name"/>
+        <input id="salary" placeholder="Salary" type="number" step="0.01"/>
+        <button class="btn btn-add" onclick="addEmployee()">➕ Add</button>
+      </div>
+    </div>
+
+    <div class="main card">
+      <h3>Employee List</h3>
+      <button class="btn btn-load" onclick="loadEmployees()">🔄 Load Employees</button>
+      <table id="tbl">
+        <thead>
+          <tr><th>ID</th><th>Name</th><th>Salary</th><th>Actions</th></tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const base = 'http://localhost:8080/api/employees';
+
+    async function loadEmployees(){
+      const res = await fetch(base);
+      const data = await res.json();
+      const tbody = document.querySelector('#tbl tbody');
+      tbody.innerHTML = '';
+      data.forEach(e => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${e.id}</td>
+          <td contenteditable="false" data-field="name">${e.name}</td>
+          <td contenteditable="false" data-field="salary">${e.salary}</td>
+          <td class="actions">
+            <button class="btn btn-edit" onclick="editRow(this, ${e.id})">✏️ Edit</button>
+            <button class="btn btn-delete" onclick="deleteEmployee(${e.id})">🗑️ Delete</button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function addEmployee(){
+      const name = document.getElementById('name').value;
+      const salary = parseFloat(document.getElementById('salary').value);
+      if(!name || isNaN(salary)){ alert('Nhập name và salary'); return; }
+      const res = await fetch(base, {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({name, salary})
+      });
+      if(res.ok){ 
+        document.getElementById('name').value='';
+        document.getElementById('salary').value='';
+        loadEmployees(); 
+      } else { alert('Add failed'); }
+    }
+
+    function editRow(btn, id){
+      const tr = btn.closest('tr');
+      const nameCell = tr.querySelector('td[data-field="name"]');
+      const salaryCell = tr.querySelector('td[data-field="salary"]');
+      if(btn.textContent.includes('Edit')){
+        nameCell.contentEditable='true';
+        salaryCell.contentEditable='true';
+        btn.textContent='💾 Save';
+        btn.classList.remove('btn-edit'); btn.classList.add('btn-save');
+      } else {
+        const updatedName = nameCell.textContent.trim();
+        const updatedSalary = parseFloat(salaryCell.textContent.trim());
+        if(!updatedName || isNaN(updatedSalary)){ alert('Invalid'); return; }
+        fetch(base+'/'+id, {
+          method:'PUT',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({name: updatedName, salary: updatedSalary})
+        }).then(res=>{
+          if(res.ok){
+            btn.textContent='✏️ Edit';
+            btn.classList.remove('btn-save'); btn.classList.add('btn-edit');
+            nameCell.contentEditable='false';
+            salaryCell.contentEditable='false';
+          } else alert('Update failed');
+        });
+      }
+    }
+
+    async function deleteEmployee(id){
+      if(!confirm('Bạn có chắc muốn xóa?')) return;
+      const res = await fetch(base+'/'+id, { method:'DELETE' });
+      if(res.ok) loadEmployees();
+      else alert('Delete failed');
+    }
+
+    loadEmployees();
+  </script>
+</body>
+</html>
